@@ -1,0 +1,27 @@
+name: Import and verify processor
+on:
+  push:
+    paths: ['.github/workflows/import.yml']
+permissions:
+  contents: write
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v6
+      - run: |
+          echo '2375b08db8ff03eec5645b8f5aa28842cc21cf0382a470ae7c3bdf3f89edfb8e  Harvard-Processor.zip' | sha256sum -c -
+          unzip -q Harvard-Processor.zip
+          git rm Harvard-Processor.zip
+          git add README.md .gitignore Top_Level_Module.v tb.v docs rtl program tb
+          test "$(git diff --cached --diff-filter=A --name-only | wc -l)" -eq 44
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git commit -m updated
+          git push origin HEAD:main
+      - run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y iverilog
+          iverilog -g2012 -Irtl -Irtl/alu -I"rtl/alu/non pipelined" -s tb_top -o cpu.vvp Top_Level_Module.v tb.v
+          timeout 15 vvp cpu.vvp
