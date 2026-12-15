@@ -1,0 +1,21 @@
+# Fixed Point Unsigned Complex Addition (a + b + c)
+
+# Register Mapping:
+# R1 = ar
+# R2 = ai
+# R3 = br
+# R4 = bi
+# R5 = cr
+# R6 = ci
+# R7 = temp_real
+# R8 = temp_imag
+# R9 = final_real
+# R10 = final_imag
+
+# Instructions:
+
+ADD R7, R1, R3      # R7 = ar + br
+ADD R9, R7, R5      # R9 = (ar + br) + cr
+
+ADD R8, R2, R4      # R8 = ai + bi
+ADD R10, R8, R6     # R10 = (ai + bi) + ci
