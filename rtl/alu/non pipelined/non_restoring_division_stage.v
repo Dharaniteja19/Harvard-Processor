@@ -1,36 +1,12 @@
 module non_restoring_division_stage (
-
-    input wire [7:0] A_in,
-    input wire [7:0] Q_in,
-    input wire [7:0] M,
-    output wire [7:0] A_out,
-    output reg [7:0] Q_out
-
+    input wire [8:0] A_in,
+    input wire [7:0] Q_in, M,
+    output wire [8:0] A_out,
+    output wire [7:0] Q_out
 );
-wire [7:0] A_1;
-wire [7:0] Q_1;
-reg [7:0] M_1;
-
-assign {A_1[7:0], Q_1[7:0]} = {A_in[6:0], Q_in[7:0], 1'b0};
-    always @(*) begin
-        if (A_in[7] == 0) begin
-            M_1[7:0] = ~M[7:0] + 1'b1; 
-        end else begin
-            M_1[7:0] = M[7:0];
-        end
-    end
-
-assign A_out = M_1 + A_1;
-
-    always @(*) begin
-        if (A_out[7] == 0) begin
-            Q_out[7:0] = {Q_1[7:1], 1'b1};
-        end else begin
-            Q_out[7:0] = {Q_1[7:1], 1'b0};
-        end
-    end
-
-
+    // The extra sign bit keeps divisors 128 through 255 representable.
+    wire [8:0] shifted = {A_in[7:0], Q_in[7]};
+    wire [8:0] divisor = {1'b0, M};
+    assign A_out = A_in[8] ? shifted + divisor : shifted - divisor;
+    assign Q_out = {Q_in[6:0], ~A_out[8]};
 endmodule
-
-

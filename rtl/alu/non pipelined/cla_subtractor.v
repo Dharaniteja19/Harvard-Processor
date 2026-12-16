@@ -1,19 +1,18 @@
-
-
-
 module eight_bit_cla_subtractor (
     input [7:0] A, input [7:0] B, output [8:0] sum,output carry_out
 );
+// A - B = A + ~B + 1. Carry out means no unsigned borrow.
+wire [7:0] inverted = ~B;
 wire[17:0] kgp;
-assign kgp[1:0] = 2'b00; 
-assign kgp[3:2] = {A[0], B[0]};
-assign kgp[5:4] = {A[1], B[1]};
-assign kgp[7:6] = {A[2], B[2]};
-assign kgp[9:8] = {A[3], B[3]};
-assign kgp[11:10] = {A[4], B[4]};
-assign kgp[13:12] = {A[5], B[5]};
-assign kgp[15:14] = {A[6], B[6]};
-assign kgp[17:16] = {A[7], B[7]};
+assign kgp[1:0] = 2'b11; 
+assign kgp[3:2] = {A[0], inverted[0]};
+assign kgp[5:4] = {A[1], inverted[1]};
+assign kgp[7:6] = {A[2], inverted[2]};
+assign kgp[9:8] = {A[3], inverted[3]};
+assign kgp[11:10] = {A[4], inverted[4]};
+assign kgp[13:12] = {A[5], inverted[5]};
+assign kgp[15:14] = {A[6], inverted[6]};
+assign kgp[17:16] = {A[7], inverted[7]};
 //Stage 1
 wire[15:0] kgp2;
 assign kgp2[1:0] = kgp[1:0];
@@ -50,7 +49,7 @@ four_to_one_mux mux16 (.sel(kgp3[15:14]), .kgp(kgp4[7:6]), .data_out(kgp4[15:14]
 
 //Sum Generation
 wire[7:0] result;
-assign result[0] = 1'b0;
+assign result[0] = 1'b1;
 assign result[1] = kgp4[2];
 assign result[2] = kgp4[4];
 assign result[3] = kgp4[6];
@@ -63,15 +62,15 @@ assign result[7] = kgp4[14];
 assign carry_out =(kgp[17:16] == 2'b00) ? 1'b0 :(kgp[17:16] == 2'b11) ? 1'b1 :result[7];
 assign sum[8] = carry_out;
 
-assign sum[7] = A[7] ^ B[7] ^ result[7];
-assign sum[6] = A[6] ^ B[6] ^ result[6];
-assign sum[5] = A[5] ^ B[5] ^ result[5];
-assign sum[4] = A[4] ^ B[4] ^ result[4];
-assign sum[3] = A[3] ^ B[3] ^ result[3];
-assign sum[2] = A[2] ^ B[2] ^ result[2];
-assign sum[1] = A[1] ^ B[1] ^ result[1];
-assign sum[0] = A[0] ^ B[0] ^ result[0];
-// assign sum[7:0]  = A[7:0] ^ B[7:0] ^ result[7:0];
+assign sum[7] = A[7] ^ inverted[7] ^ result[7];
+assign sum[6] = A[6] ^ inverted[6] ^ result[6];
+assign sum[5] = A[5] ^ inverted[5] ^ result[5];
+assign sum[4] = A[4] ^ inverted[4] ^ result[4];
+assign sum[3] = A[3] ^ inverted[3] ^ result[3];
+assign sum[2] = A[2] ^ inverted[2] ^ result[2];
+assign sum[1] = A[1] ^ inverted[1] ^ result[1];
+assign sum[0] = A[0] ^ inverted[0] ^ result[0];
+// assign sum[7:0]  = A[7:0] ^ inverted[7:0] ^ result[7:0];
 
 
 endmodule

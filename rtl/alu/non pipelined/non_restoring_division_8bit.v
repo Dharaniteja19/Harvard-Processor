@@ -1,55 +1,24 @@
 `include "non_restoring_division_stage.v"
 module non_restoring_division_8bit (
-
-    input [7:0] QQ,
-    input [7:0] M,
-    output reg [7:0] quotient,
-    output reg [7:0] remainder 
+    input wire [7:0] QQ, M,
+    output wire [7:0] quotient, remainder
 );
+    wire [8:0] partial [0:8];
+    wire [7:0] bits_q [0:8];
+    assign partial[0] = 9'd0;
+    assign bits_q[0] = QQ;
 
-wire [7:0] AA;
-wire [7:0] AA0;
-wire [7:0] QQ0;
-assign AA = 8'b0;
-non_restoring_division_stage stage0 (.A_in(AA),.Q_in(QQ),.M(M),.A_out(AA0),.Q_out(QQ0));
+    genvar i;
+    generate
+        for (i = 0; i < 8; i = i + 1) begin : stages
+            non_restoring_division_stage step (
+                .A_in(partial[i]), .Q_in(bits_q[i]), .M(M),
+                .A_out(partial[i+1]), .Q_out(bits_q[i+1])
+            );
+        end
+    endgenerate
 
-wire [7:0] AA1;
-wire [7:0] QQ1;
-non_restoring_division_stage stage1 (.A_in(AA0),.Q_in(QQ0),.M(M),.A_out(AA1),.Q_out(QQ1));
-
-wire [7:0] AA2;
-wire [7:0] QQ2;
-non_restoring_division_stage stage2 (.A_in(AA1),.Q_in(QQ1),.M(M),.A_out(AA2),.Q_out(QQ2));
-
-wire [7:0] AA3;
-wire [7:0] QQ3;
-non_restoring_division_stage stage3 (.A_in(AA2),.Q_in(QQ2),.M(M),.A_out(AA3),.Q_out(QQ3));
-
-wire [7:0] AA4;
-wire [7:0] QQ4; 
-non_restoring_division_stage stage4 (.A_in(AA3),.Q_in(QQ3),.M(M),.A_out(AA4),.Q_out(QQ4));
-
-wire [7:0] AA5;
-wire [7:0] QQ5; 
-non_restoring_division_stage stage5 (.A_in(AA4),.Q_in(QQ4),.M(M),.A_out(AA5),.Q_out(QQ5));
-
-wire [7:0] AA6;
-wire [7:0] QQ6;
-non_restoring_division_stage stage6 (.A_in(AA5),.Q_in(QQ5),.M(M),.A_out(AA6),.Q_out(QQ6));
-
-wire [7:0] AA7;
-wire [7:0] QQ7;
-non_restoring_division_stage stage7 (.A_in(AA6),.Q_in(QQ6),.M(M),.A_out(AA7),.Q_out(QQ7));
-
-
-
-always @(AA7) begin
-     quotient = QQ7;
-    if (AA7[7]) begin
-        remainder <= AA7 + M;
-    end else begin
-        remainder <= AA7;
-    end
-end
-    
+    wire [8:0] restored = partial[8][8] ? partial[8] + {1'b0, M} : partial[8];
+    assign quotient = (M == 0) ? 8'hff : bits_q[8];
+    assign remainder = (M == 0) ? QQ : restored[7:0];
 endmodule
