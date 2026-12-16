@@ -1,29 +1,12 @@
-# 8-bit Harvard processor
+# 8-bit Harvard processor in Verilog
+
+**Designed and developed by M.Dharani Teja and Naren**
 
 [![Processor simulation](https://github.com/Dharaniteja19/Harvard-Processor/actions/workflows/import.yml/badge.svg)](https://github.com/Dharaniteja19/Harvard-Processor/actions/workflows/import.yml)
 
 A Verilog processor with separate instruction and data memories. This repository focuses on the **non-pipelined core** and its self-checking Icarus Verilog regression.
 
-**Original design and diagrams** by Naren. **Verification and integration** maintained by M.Dharani Teja. This edition corrects subtraction and unsigned division, resolves build conflicts, prevents writes during program loading and adds automated checks.
-
-## Run the tests
-
-From the repository root with Icarus Verilog installed, run
-
-```sh
-iverilog -g2012 -Irtl -Irtl/alu -I"rtl/alu/non pipelined" -s tb_top -o cpu.vvp Top_Level_Module.v tb.v
-vvp cpu.vvp
-```
-
-The testbench exits with a nonzero status on a mismatch or simulation timeout. Expected output includes
-
-```text
-R7=15 R8=21 R9=1 D0=21 R12=21
-PASS: 32 instructions, 17 defined opcodes and one reserved opcode
-PASS: 65536 operand pairs for SUB, MUL and DIV
-```
-
-The first 14 instructions add three pairs of values, divide 21 by 15, store 21 and load it back. The remaining instructions exercise arithmetic, logic, shifts, address 255 and a reserved opcode. Separate unit checks compare subtraction and carry, the full product, and the quotient and remainder against reference arithmetic for every pair of 8-bit inputs.
+M.Dharani Teja maintains this separate edition of our joint project. This edition corrects subtraction and unsigned division, resolves build conflicts, prevents writes during program loading and adds automated checks.
 
 ## Datapath
 
@@ -39,7 +22,17 @@ The first 14 instructions add three pairs of values, divide 21 by 15, store 21 a
 
 Assert reset to clear the program counter and instruction write pointer. Deassert reset and hold `instr_write_en` high to load one word per rising edge. Lower it to execute from address zero after loading. Reset does not clear RAM or registers. Initialize values before reading them. There is no halt instruction, so stop the clock at the end of the program or fill unused words with reserved opcodes.
 
-## Instruction reference
+## Instruction format
+
+![Original 32-bit instruction field diagram](docs/instruction_format.png)
+
+## Instruction set
+
+![Original opcode and instruction table](docs/instruction_set.png)
+
+> **Implementation note** — The original diagrams show the design intent. The current core has a single 8-bit write port. For MUL, use bits 25–21 for the destination and expect the low byte of the product.
+
+### Implemented instruction reference
 
 Bits 31 through 26 select the opcode. A and B read registers selected by bits 9 through 5 and 4 through 0 respectively. Arithmetic results wrap to eight bits. Unused fields should be zero.
 
@@ -61,12 +54,67 @@ Bits 31 through 26 select the opcode. A and B read registers selected by bits 9 
 
 The ALU computes a 16-bit product, but the core writes only its low byte. Division by zero returns 255 with the dividend as the internal remainder. Only the quotient reaches the register file.
 
+## ALU design
+
+| Unit | Function |
+| --- | --- |
+| Carry lookahead adder and subtractor | Addition and two’s-complement subtraction. A carry out during subtraction indicates no unsigned borrow. |
+| Wallace tree multiplier | Computes the full 16-bit product from two 8-bit operands. |
+| Non-restoring divider | Uses eight stages and a 9-bit partial remainder for unsigned division. |
+| Logic unit | OR, XOR, NAND, NOR, XNOR and NOT. |
+| Barrel shifters | Logical left and right shifts by zero through seven positions. |
+
+## RTL modules
+
+| Source | Responsibility |
+| --- | --- |
+| [Top level](Top_Level_Module.v) | Integrates the datapath, advances the program counter and controls writes. |
+| [Fetch unit](rtl/Fetch_unit.v) | Stores 64 program words and fetches the selected instruction. |
+| [Decode unit](rtl/decode_unit.v) | Selects source registers and routes operands. |
+| [Register file](rtl/register_file.v) | Provides two read ports and one write port for 32 registers. |
+| [ALU](rtl/alu/ALU.v) | Selects arithmetic, logic and shift results. |
+| [Data memory](rtl/data_memory.v) | Reads and writes 256 byte addresses. |
+| [Writeback](rtl/writeback_unit.v) | Selects the result and destination for each instruction. |
+| [Testbench](tb.v) | Loads a program and checks the processor and arithmetic units. |
+
+## Design and simulation tools
+
+The original project used **Cadence SimVision** for waveform analysis, **Genus** for RTL synthesis and **Innovus** for physical design. The automated tests in this repository use **Icarus Verilog**.
+
+## Run the tests
+
+From the repository root with Icarus Verilog installed, run
+
+```sh
+iverilog -g2012 -Irtl -Irtl/alu -I"rtl/alu/non pipelined" -s tb_top -o cpu.vvp Top_Level_Module.v tb.v
+vvp cpu.vvp
+```
+
+The testbench exits with a nonzero status on a mismatch or simulation timeout. Expected output includes
+
+```text
+R7=15 R8=21 R9=1 D0=21 R12=21
+PASS: 32 instructions, 17 defined opcodes and one reserved opcode
+PASS: 65536 operand pairs for SUB, MUL and DIV
+```
+
+The first 14 instructions add three pairs of values, divide 21 by 15, store 21 and load it back. The remaining instructions exercise arithmetic, logic, shifts, address 255 and a reserved opcode. Separate unit checks compare subtraction and carry, the full product, and the quotient and remainder against reference arithmetic for every pair of 8-bit inputs.
+
 ## Project guide
 
-- [Top-level processor](Top_Level_Module.v) connects the [RTL modules](rtl/) and selects the non-pipelined ALU.
-- [Testbench](tb.v) contains the executable program and arithmetic checks.
 - [Complex addition example](program/description.md) describes a separate assembly exercise with a different register allocation.
-- [Original format diagram](docs/instruction_format.png) and [instruction table](docs/instruction_set.png) are design references. Use the table above for implemented writeback behavior, particularly MUL.
 - [Pipelined experiments](rtl/alu/pipelined/) and [standalone benches](tb/) are separate from the tested core. Compiling all sources together can introduce duplicate module names.
 
 Simulation covers the checks above. Physical timing, synthesis and FPGA operation have not been verified in this edition.
+
+
+## Future improvements
+
+- Integrate the pipelined units and add hazard detection.
+- Add branches, jumps and interrupts.
+- Explore cache memory and FPGA implementation.
+
+## Authors
+
+- **[M.Dharani Teja](https://github.com/Dharaniteja19)** — Co-developer and maintainer of this repository. Interests include digital design, FPGA implementation and embedded systems.
+- **Naren** — Co-developer. Interests include processor architecture, digital design, radar, FPGA and software-defined radio.
