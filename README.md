@@ -1,12 +1,12 @@
 # 8-bit Harvard processor in Verilog
 
-**Designed and developed by M.Dharani Teja and Naren**
+**Joint academic project · Repository maintained by M.Dharani Teja**
 
 [![Processor simulation](https://github.com/Dharaniteja19/Harvard-Processor/actions/workflows/import.yml/badge.svg)](https://github.com/Dharaniteja19/Harvard-Processor/actions/workflows/import.yml)
 
 A Verilog processor with separate instruction and data memories. This repository focuses on the **non-pipelined core** and its self-checking Icarus Verilog regression.
 
-M.Dharani Teja maintains this separate edition of our joint project. This edition corrects subtraction and unsigned division, resolves build conflicts, prevents writes during program loading and adds automated checks.
+This edition corrects subtraction and unsigned division, resolves build conflicts, prevents writes during program loading and adds automated checks.
 
 ## Datapath
 
@@ -114,7 +114,6 @@ Simulation covers the checks above. Physical timing, synthesis and FPGA operatio
 - Add branches, jumps and interrupts.
 - Explore cache memory and FPGA implementation.
 
-## Authors
+## Maintainer
 
-- **[M.Dharani Teja](https://github.com/Dharaniteja19)** — Co-developer and maintainer of this repository. Interests include digital design, FPGA implementation and embedded systems.
-- **Naren** — Co-developer. Interests include processor architecture, digital design, radar, FPGA and software-defined radio.
+[M.Dharani Teja](https://github.com/Dharaniteja19) · Digital design, FPGA implementation and embedded systems.
