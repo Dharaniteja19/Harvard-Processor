@@ -1,8 +1,12 @@
-# Harvard Architecture 8-bit Processor (Verilog)
+# 8-bit Harvard processor
 
-## Run the processor test
+[![Processor simulation](https://github.com/Dharaniteja19/Harvard-Processor/actions/workflows/import.yml/badge.svg)](https://github.com/Dharaniteja19/Harvard-Processor/actions/workflows/import.yml)
 
-This verification edition preserves Naren's original processor design and documentation. The non-pipelined build fixes duplicate module declarations, the fetch filename and carry-select port mismatch. Register and data memory writes are disabled during reset and instruction loading.
+A Verilog processor with separate instruction and data memories. This repository focuses on the **non-pipelined core** and its self-checking Icarus Verilog regression.
+
+**Original design and diagrams** by Naren. **Verification and integration** maintained by M.Dharani Teja. This edition corrects subtraction and unsigned division, resolves build conflicts, prevents writes during program loading and adds automated checks.
+
+## Run the tests
 
 From the repository root with Icarus Verilog installed, run
 
@@ -11,220 +15,58 @@ iverilog -g2012 -Irtl -Irtl/alu -I"rtl/alu/non pipelined" -s tb_top -o cpu.vvp T
 vvp cpu.vvp
 ```
 
-The self-checking test executes 14 instructions and checks five values after writeback. It terminates with a nonzero status on a mismatch.
+The testbench exits with a nonzero status on a mismatch or simulation timeout. Expected output includes
 
 ```text
 R7=15 R8=21 R9=1 D0=21 R12=21
-PASS
+PASS: 32 instructions, 17 defined opcodes and one reserved opcode
+PASS: 65536 operand pairs for SUB, MUL and DIV
 ```
 
-This checks the example program only. Separate pipelined modules and hardware timing remain unverified.
+The first 14 instructions add three pairs of values, divide 21 by 15, store 21 and load it back. The remaining instructions exercise arithmetic, logic, shifts, address 255 and a reserved opcode. Separate unit checks compare subtraction and carry, the full product, and the quotient and remainder against reference arithmetic for every pair of 8-bit inputs.
 
-## Overview
+## Datapath
 
-This project implements a **custom 8-bit Harvard Architecture Processor** using **Verilog HDL**.
-The processor features separate **instruction memory and data memory**, a **32-register file**, and an **8-bit ALU capable of arithmetic, logical, and shift operations**.
+![Original processor architecture](docs/architecture.png)
 
-The processor executes **32-bit instructions** and supports a variety of operations including **data movement, arithmetic, logic, multiplication, division, and memory access**.
+| Resource | Implementation |
+| --- | --- |
+| Instruction memory | 64 × 32 bits |
+| Program counter | 6 bits, wraps after address 63 |
+| Register file | 32 × 8 bits |
+| Data memory | 256 × 8 bits |
+| Register writeback | One 8-bit result per instruction |
 
-The design was developed and simulated using the **Cadence VLSI toolchain**.
+Assert reset to clear the program counter and instruction write pointer. Deassert reset and hold `instr_write_en` high to load one word per rising edge. Lower it to execute from address zero after loading. Reset does not clear RAM or registers. Initialize values before reading them. There is no halt instruction, so stop the clock at the end of the program or fill unused words with reserved opcodes.
 
----
+## Instruction reference
 
-# Processor Specifications
+Bits 31 through 26 select the opcode. A and B read registers selected by bits 9 through 5 and 4 through 0 respectively. Arithmetic results wrap to eight bits. Unused fields should be zero.
 
-| Feature            | Specification             |
-| ------------------ | ------------------------- |
-| Architecture       | Harvard Architecture      |
-| Instruction Width  | 32-bit                    |
-| Register File      | 32 registers (8-bit each) |
-| Data Memory        | 256 locations (8-bit)     |
-| Instruction Memory | 64 locations (32-bit)     |
-| Program Counter    | 6-bit                     |
-| ALU Width          | 8-bit                     |
-| Core               | Single Core               |
+| Opcode | Operation | Result | Destination bits |
+| --- | --- | --- | --- |
+| 0 | MOV immediate | Bits 7 through 0 | 25–21 |
+| 1 | MOV register | B | 25–21 |
+| 2 | LOAD | Memory at address in bits 7–0 | 25–21 |
+| 3 | STORE | B to data memory | Address in 25–18 |
+| 4 / 5 | ADD / SUB | A + B / A − B | 20–16 |
+| 6 | NEG | −B | 20–16 |
+| 7 | MUL | Low byte of A × B | **25–21** |
+| 8 | DIV | Unsigned quotient of A divided by B | 20–16 |
+| 9 / 10 | OR / XOR | Bitwise OR / XOR | 20–16 |
+| 11 / 12 / 13 | NAND / NOR / XNOR | Bitwise inverted AND / OR / XOR | 20–16 |
+| 14 | NOT | Bitwise complement of B | 20–16 |
+| 15 / 16 | LSL / LSR | Logical shift of A by the low three bits of B | 20–16 |
+| 17–63 | Reserved | No register or data memory write | — |
 
----
+The ALU computes a 16-bit product, but the core writes only its low byte. Division by zero returns 255 with the dividend as the internal remainder. Only the quotient reaches the register file.
 
-# Processor Architecture
+## Project guide
 
-![Processor Architecture](docs/architecture.png)
+- [Top-level processor](Top_Level_Module.v) connects the [RTL modules](rtl/) and selects the non-pipelined ALU.
+- [Testbench](tb.v) contains the executable program and arithmetic checks.
+- [Complex addition example](program/description.md) describes a separate assembly exercise with a different register allocation.
+- [Original format diagram](docs/instruction_format.png) and [instruction table](docs/instruction_set.png) are design references. Use the table above for implemented writeback behavior, particularly MUL.
+- [Pipelined experiments](rtl/alu/pipelined/) and [standalone benches](tb/) are separate from the tested core. Compiling all sources together can introduce duplicate module names.
 
-The processor consists of the following major components:
-
-* **Program Counter (PC)** – Generates instruction addresses.
-* **Instruction Memory** – Stores 64 instructions (32-bit each).
-* **Decode Unit** – Decodes opcode and extracts register operands.
-* **Register File** – 32 registers each of 8 bits.
-* **ALU** – Performs arithmetic and logical operations.
-* **Data Memory** – 256 memory locations for load/store operations.
-* **Writeback Unit** – Writes computation results back to registers.
-
----
-
-# Instruction Format
-
-![Instruction Format](docs/instruction_format.png)
-
-The processor supports multiple instruction formats depending on the operation type:
-
-### Immediate Instruction
-
-```
-Opcode (6) | Rdst (5) | Reserved (13) | Immediate (8)
-```
-
-### Register Move
-
-```
-Opcode (6) | Rdst (5) | Reserved (16) | Rsrc (5)
-```
-
-### Load Instruction
-
-```
-Opcode (6) | Rdst (5) | Reserved (13) | Src Address (8)
-```
-
-### Store Instruction
-
-```
-Opcode (6) | Dst Address (8) | Reserved (13) | Rsrc (5)
-```
-
-### Arithmetic / Logic Instructions
-
-```
-Opcode (6) | Rdst2 (5) | Rdst1 (5) | Reserved (6) | Rsrc2 (5) | Rsrc1 (5)
-```
-
----
-
-# Instruction Set
-
-![Instruction Set](docs/instruction_set.png)
-
-The processor supports **17 instructions**:
-
-| Opcode | Instruction    | Operation                     |
-| ------ | -------------- | ----------------------------- |
-| 000000 | MOV Rdst, #Imm | Rdst = Immediate              |
-| 000001 | MOV Rdst, Rsrc | Rdst = Rsrc                   |
-| 000010 | LOAD           | Rdst = Memory[address]        |
-| 000011 | STORE          | Memory[address] = Rsrc        |
-| 000100 | ADD            | Rdst = Rsrc2 + Rsrc1          |
-| 000101 | SUB            | Rdst = Rsrc2 − Rsrc1          |
-| 000110 | NEG            | Rdst = −Rsrc1                 |
-| 000111 | MUL            | {Rdst2,Rdst1} = Rsrc2 × Rsrc1 |
-| 001000 | DIV            | Rdst = Rsrc2 / Rsrc1          |
-| 001001 | OR             | Rdst = Rsrc2 OR Rsrc1         |
-| 001010 | XOR            | Rdst = Rsrc2 XOR Rsrc1        |
-| 001011 | NAND           | Rdst = !(Rsrc2 & Rsrc1)       |
-| 001100 | NOR            | Rdst = !(Rsrc2 | Rsrc1)       |
-| 001101 | XNOR           | Rdst = !(Rsrc2 XOR Rsrc1)     |
-| 001110 | NOT            | Rdst = !Rsrc1                 |
-| 001111 | LLSH           | Logical Left Shift            |
-| 010000 | LRSH           | Logical Right Shift           |
-
----
-
-# ALU Design
-
-The ALU integrates multiple arithmetic and logic units:
-
-### Carry Lookahead Adder
-
-Used for fast **8-bit addition and subtraction**.
-
-### Wallace Tree Multiplier
-
-Efficient hardware multiplier used for **8-bit multiplication**.
-
-### Logic Unit
-
-Supports the following operations:
-
-* AND
-* OR
-* XOR
-* NAND
-* NOR
-* XNOR
-* NOT
-
-### Barrel Shifter
-
-Implements:
-
-* Logical Left Shift
-* Logical Right Shift
-
----
-
-# Verilog Modules
-
-The processor is implemented using modular RTL design.
-
-```
-fetch_unit.v
-instruction_memory.v
-decode_unit.v
-register_file.v
-alu.v
-data_memory.v
-writeback_unit.v
-harvard_processor.v
-testbench.v
-```
-
-### Module Responsibilities
-
-| Module             | Function                                           |
-| ------------------ | -------------------------------------------------- |
-| fetch_unit         | Generates program counter and fetches instructions |
-| instruction_memory | Stores program instructions                        |
-| decode_unit        | Decodes opcode and extracts operands               |
-| register_file      | 32 x 8-bit register bank                           |
-| alu                | Arithmetic and logical operations                  |
-| data_memory        | Load and store operations                          |
-| writeback_unit     | Writes results back to register file               |
-| harvard_processor  | Top-level processor integration                    |
-| testbench          | Simulation verification                            |
-
----
-
-# Simulation Environment
-
-The processor was designed and simulated using:
-
-* **Cadence Genus** – RTL synthesis
-* **Cadence Innovus** – Physical design
-* **Cadence SimVision** – Simulation and waveform analysis
-
----
-
-# Future Improvements
-
-Possible extensions to the processor include:
-
-* Pipeline architecture
-* Hazard detection
-* Branch and jump instructions
-* Interrupt handling
-* Cache memory
-* FPGA implementation
-
----
-
-# Author
-
-**Naren**
-ECE Student
-Interest Areas:
-
-* Processor Architecture
-* Digital Design
-* Radar Systems
-* FPGA and SDR Systems
-
----
+Simulation covers the checks above. Physical timing, synthesis and FPGA operation have not been verified in this edition.
