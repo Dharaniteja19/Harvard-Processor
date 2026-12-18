@@ -19,14 +19,17 @@ input pairs. The pipelined tests check reset, consecutive inputs and the
 final outputs after draining the pipeline. Both dividers use the core's
 divide-by-zero convention (quotient 255, remainder equal to dividend).
 
-## Known failure in the experimental pipelined divider
+## Pipelined divider
 
-The standalone run on the original RTL at e849616 passed nine of ten tests.
-The eight-stage divider produced 32,512 mismatches. With dividend 0 and
-divisor 129 the expected quotient and remainder are both 0. The observed
-values were 254 and 2, including when held steady for 20 cycles. The
-runner deliberately returns a failure while these mismatches persist.
+The divider accepts one unsigned operand pair per clock and produces the
+result on the eighth rising edge, counting the input edge as the first.
+The partial remainder uses nine bits to preserve its sign for the full
+eight-bit divisor range. The final stage restores a negative remainder
+using the divisor delayed with that input.
 
-The non-pipelined divider and the separate processor regression in
-[the root testbench](../tb.v) passed. The Processor simulation workflow
-runs that root regression only.
+All ten standalone tests passed locally after the fix. The pipelined
+divider had zero mismatches across 65,536 input pairs, including the former
+failure 0 / 129 (quotient 0, remainder 0).
+
+The Processor simulation workflow runs the [root testbench](../tb.v)
+separately. Run the command above to check the standalone units.
