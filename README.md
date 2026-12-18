@@ -1,12 +1,21 @@
 # 8-bit Harvard processor in Verilog
 
-**Joint academic project · Repository maintained by M.Dharani Teja**
+**Joint academic project · Repository maintained by M. Dharani Teja**
 
 [![Processor simulation](https://github.com/Dharaniteja19/Harvard-Processor/actions/workflows/import.yml/badge.svg)](https://github.com/Dharaniteja19/Harvard-Processor/actions/workflows/import.yml)
 
 A Verilog processor with separate instruction and data memories. This repository focuses on the **non-pipelined core** and its self-checking Icarus Verilog regression.
 
 This edition corrects subtraction and unsigned division, resolves build conflicts, prevents writes during program loading and adds automated checks.
+
+## Results
+
+| Run | What it verifies |
+| --- | --- |
+| [Original assignment](docs/harvard-results/README.md) | The waveform shows the sum of three complex numbers. R7 holds the real component (111) and R8 holds the imaginary component (84). The gallery also includes Genus synthesis and Innovus physical design screenshots for the 45 nm project. |
+| [Current RTL regression](tb.v) | A different program produces R7 = 15 and R8 = 21. The testbench checks 32 instructions and all 65,536 input pairs for SUB, MUL and DIV. |
+
+The assignment screenshots document the original design. The current regression checks RTL behavior only.
 
 ## Datapath
 
@@ -83,11 +92,10 @@ The original project used **Cadence SimVision** for waveform analysis, **Genus**
 
 ## Run the tests
 
-From the repository root with Icarus Verilog installed, run
+Install Icarus Verilog and open the repository root. In Bash or Windows Command Prompt, run
 
 ```sh
-iverilog -g2012 -Irtl -Irtl/alu -I"rtl/alu/non pipelined" -s tb_top -o cpu.vvp Top_Level_Module.v tb.v
-vvp cpu.vvp
+iverilog -g2012 -Irtl -Irtl/alu -I"rtl/alu/non pipelined" -s tb_top -o cpu.vvp Top_Level_Module.v tb.v && vvp cpu.vvp
 ```
 
 The testbench exits with a nonzero status on a mismatch or simulation timeout. Expected output includes
@@ -116,4 +124,4 @@ Simulation covers the checks above. Physical timing, synthesis and FPGA operatio
 
 ## Maintainer
 
-[M.Dharani Teja](https://github.com/Dharaniteja19) · Digital design, FPGA implementation and embedded systems.
+[M. Dharani Teja](https://github.com/Dharaniteja19) · Digital design, FPGA implementation and embedded systems.
