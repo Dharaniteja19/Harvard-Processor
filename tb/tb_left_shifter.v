@@ -1,38 +1,34 @@
+`timescale 1ns/1ps
 `include "eight_bit_left_shifter.v"
 
 module tb_eight_bit_log_shifter;
+    reg [7:0] a, b;
+    wire [7:0] actual;
+    integer i, errors;
 
-  reg  [7:0] X;
-  reg  [2:0] S;
-  wire [7:0] Y;
+    eight_bit_left_shifter dut (.X(a), .S(b[2:0]), .Y(actual));
 
-  eight_bit_left_shifter DUT (
-    .X(X),
-    .S(S),
-    .Y(Y)
-  );
+    function automatic [7:0] reference(input [7:0] x, y);
+        reference = x << y[2:0];
+    endfunction
 
-  initial begin
+    initial #2000000 $fatal(1, "%m timeout");
 
-    $dumpfile("eight_bit_log_shifter.vcd");
-    $dumpvars(0, tb_eight_bit_log_shifter);
-
-    $display("Time\tS\tX\t\tY");
-    $display("-----------------------------------");
-    $monitor("%0t\t%b\t%b\t%b", $time, S, X, Y);
-
- 
-    X = 8'b10110011; S = 3'b000; #10;
-    S = 3'b001; #10; 
-    S = 3'b010; #10;
-    S = 3'b011; #10; 
-    S = 3'b100; #10; 
-
-    X = 8'b11110000; S = 3'b001; #10;
-    S = 3'b010; #10;
-    S = 3'b011; #10;
-
-    $finish;
-  end
-
+    initial begin
+        errors = 0;
+        for (i = 0; i < 2048; i = i + 1) begin : vectors
+            reg [7:0] x, y;
+            {a, b[2:0]} = i;
+            #1;
+            {x, y[2:0]} = i;
+            if (actual !== reference(x, y)) begin
+                if (errors < 4)
+                    $display("%m a=%0d b=%0d got=%h expected=%h", x, y[2:0], actual, reference(x, y));
+                errors = errors + 1;
+            end
+        end
+        if (errors) $fatal(1, "%m %0d mismatches", errors);
+        $display("PASS: tb_eight_bit_log_shifter (2048 vectors)");
+        $finish;
+    end
 endmodule

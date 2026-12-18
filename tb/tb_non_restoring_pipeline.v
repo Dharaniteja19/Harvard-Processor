@@ -1,105 +1,46 @@
+`timescale 1ns/1ps
 `include "non_restoring_division_8bit_pipeline.v"
 
-
 module tb_non_restoring_division_simple;
-
-    reg clk;
-    reg rst;
-    reg [7:0] QQ;
-    reg [7:0] M;
-
-    wire [7:0] quotient;
-    wire [7:0] remainder;
-           
-    non_restoring_division_8bit dut (
-        .clk(clk),
-        .rst(rst),
-        .QQ(QQ),
-        .M(M),
-        .quotient(quotient),
-        .remainder(remainder)
-    );
-      integer cycle_count = 0;
-    // Clock (10ns period)
+    reg [7:0] a, b;
+    wire [15:0] actual;
+    integer i, errors;
+    localparam LATENCY = 8;
+    reg clk = 0, rst = 1;
     always #5 clk = ~clk;
 
-    always @(posedge clk) begin
-    if (rst)
-        cycle_count <= 0;
-    else
-        cycle_count <= cycle_count + 1;
+    non_restoring_division_8bit dut (.clk(clk), .rst(rst), .QQ(a), .M(b), .quotient(actual[7:0]), .remainder(actual[15:8]));
 
-    // Divider pipeline latency = 8 clocks
-    if (cycle_count >= 8) begin
-        $display("Time=%0t | FINAL Output -> Q=%d R=%d",
-                 $time, quotient, remainder);
-    end
-end
+    function automatic [15:0] reference(input [7:0] x, y);
+        reference = y ? {x % y, x / y} : {x, 8'hff};
+    endfunction
+
+    initial #2000000 $fatal(1, "%m timeout");
 
     initial begin
-        clk = 0;
-        rst = 1;
-        QQ = 0;
-        M = 1;
-
-        #10;
+        errors = 0;
+        a = 0;
+        b = 0;
+        repeat (2) @(negedge clk);
+        if (actual !== 0) $fatal(1, "%m reset failed");
         rst = 0;
-
-        // -------- Test 1 --------
-        // 20 / 3 = 6 R2
-        @(negedge clk);
-        QQ = 8'd20;
-        M  = 8'd3;
-
-        // -------- Test 2 --------
-        // 255 / 5 = 51 R0
-        @(negedge clk);
-        QQ = 8'd255;
-        M  = 8'd5;
-
-        // -------- Test 3 --------
-        // 100 / 7 = 14 R2
-        @(negedge clk);
-        QQ = 8'd100;
-        M  = 8'd7;
-
-        // -------- Test 4 --------
-        // 50 / 9 = 5 R5
-        @(negedge clk);
-        QQ = 8'd50;
-        M  = 8'd9;
-
-
-        // -------- Test 5 --------
-        // 50 / 9 = 5 R5
-        @(negedge clk);
-        QQ = 8'd127;
-        M  = 8'd128;        
-        // -------- Test 6 --------
-        // 50 / 9 = 5 R5
-        @(negedge clk);
-        QQ = 8'd127;
-        M  = 8'd128;   
-
-        // -------- Test 7 --------
-        // 50 / 9 = 5 R5
-        @(negedge clk);
-        QQ = 8'd127;
-        M  = 8'd127;   
-
-         // -------- Test 8 --------
-        // Wait to observe pipeline outputs
-        repeat (9) @(posedge clk);
-
+        // Launch at the falling edge and check after LATENCY rising edges.
+        // Drain the pipeline so the last input is checked too.
+        for (i = 0; i < 65536 + LATENCY - 1; i = i + 1) begin : vectors
+            reg [7:0] x, y;
+            {a, b} = i;
+            @(negedge clk);
+            if (i >= LATENCY - 1) begin
+                {x, y} = i - LATENCY + 1;
+                if (actual !== reference(x, y)) begin
+                    if (errors < 4)
+                        $display("%m a=%0d b=%0d got=%h expected=%h", x, y, actual, reference(x, y));
+                    errors = errors + 1;
+                end
+            end
+        end
+        if (errors) $fatal(1, "%m %0d mismatches", errors);
+        $display("PASS: tb_non_restoring_division_simple (65536 vectors)");
         $finish;
     end
-
-  
-
-    // Waveform dump
-    initial begin
-        $dumpfile("division_pipeline.vcd");
-        $dumpvars(0, tb_non_restoring_division_simple);
-    end
-
 endmodule

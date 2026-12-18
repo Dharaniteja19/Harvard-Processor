@@ -1,86 +1,57 @@
 `timescale 1ns/1ps
+`include "ALU.v"
 
 module alu_8bit_tb;
+    reg [7:0] a, b;
+    wire [16:0] actual;
+    integer i, errors;
+    reg [5:0] op;
+    integer code;
 
-    reg [7:0] A;
-    reg [7:0] B;
-    reg [5:0] opcode;
+    alu_8bit dut (.A(a), .B(b), .opcode(op), .result(actual[15:0]), .carry_out(actual[16]));
 
-    wire [15:0] result;
-    wire carry_out;
+    function automatic [16:0] reference(input [7:0] x, y, input [5:0] opcode);
+        reg [8:0] tmp;
+        case (opcode)
+            4: begin tmp = x + y; reference = {tmp[8], 7'b0, tmp}; end
+            5: begin tmp = x + {1'b0, ~y} + 1'b1; reference = {tmp[8], 7'b0, tmp}; end
+            6: reference = {9'b0, (~x + 1'b1)};
+            7: reference = x * y;
+            8: reference = y ? {1'b0, x % y, x / y} : {1'b0, x, 8'hff};
+            9: reference = x | y;
+            10: reference = x ^ y;
+            11: reference = {9'b0, ~(x & y)};
+            12: reference = {9'b0, ~(x | y)};
+            13: reference = {9'b0, ~(x ^ y)};
+            14: reference = {9'b0, ~x};
+            15: reference = {9'b0, x << y[2:0]};
+            16: reference = x >> y[2:0];
+            default: reference = 0;
+        endcase
+    endfunction
 
-    alu_8bit uut (
-        .A(A),
-        .B(B),
-        .opcode(opcode),
-        .result(result),
-        .carry_out(carry_out)
-    );
-
-    task display;
-        begin
-            $display("Time=%0t | opcode=%b | A=%d | B=%d | result=%d | carry=%b",
-                      $time, opcode, A, B, result, carry_out);
-        end
-    endtask
+    initial #2000000 $fatal(1, "%m timeout");
 
     initial begin
-
-        $display("===== ALU TEST START =====");
-
-        // -------- ADD --------
-        opcode = 6'b000100; A = 8'd10; B = 8'd5; #10; display();
-
-        // -------- SUB --------
-        opcode = 6'b000101; A = 8'd10; B = 8'd3; #10; display();
-
-        // -------- NEG --------
-        opcode = 6'b000110; A = 8'd5; B = 0; #10; display();
-
-        // -------- MUL --------
-        opcode = 6'b000111; A = 8'd4; B = 8'd3; #10; display();
-
-        // -------- DIV --------
-        opcode = 6'b001000; A = 8'd20; B = 8'd4; #10; display();
-
-        // -------- OR --------
-        opcode = 6'b001001; A = 8'b10101010; B = 8'b11001100; #10; display();
-
-        // -------- XOR --------
-        opcode = 6'b001010; A = 8'b10101010; B = 8'b11001100; #10; display();
-
-        // -------- NAND --------
-        opcode = 6'b001011; A = 8'b10101010; B = 8'b11001100; #10; display();
-
-        // -------- NOR --------
-        opcode = 6'b001100; A = 8'b10101010; B = 8'b11001100; #10; display();
-
-        // -------- XNOR --------
-        opcode = 6'b001101; A = 8'b10101010; B = 8'b11001100; #10; display();
-
-        // -------- NOT --------
-        opcode = 6'b001110; A = 8'b10101010; B = 0; #10; display();
-
-        // -------- LEFT SHIFT --------
-        opcode = 6'b001111; A = 8'd3; B = 8'd2; #10; display();
-
-        // -------- RIGHT SHIFT --------
-        opcode = 6'b010000; A = 8'd16; B = 8'd2; #10; display();
-
-        // -------- EDGE CASES --------
-
-        // Overflow ADD
-        opcode = 6'b000100; A = 8'd255; B = 8'd1; #10; display();
-
-        // Division by zero (observe behavior)
-        opcode = 6'b001000; A = 8'd10; B = 8'd0; #10; display();
-
-        // Negative result SUB
-        opcode = 6'b000101; A = 8'd5; B = 8'd10; #10; display();
-
-        $display("===== ALU TEST END =====");
-        $stop;
-
+        errors = 0;
+        // Test every opcode on boundary values and a deterministic input sweep.
+        for (code = 0; code < 64; code = code + 1) begin
+            op = code;
+            for (i = 0; i < 1024; i = i + 1) begin
+                a = i[7:0];
+                case (i / 256)
+                    0: b = 0;
+                    1: b = 1;
+                    2: b = 255;
+                    3: b = (i * 73 + 19) & 255;
+                endcase
+                #1;
+                if (actual !== reference(a, b, op))
+                    $fatal(1, "%m op=%0d a=%0d b=%0d got=%h expected=%h",
+                           op, a, b, actual, reference(a, b, op));
+            end
+        end
+        $display("PASS: alu_8bit_tb (65536 vectors)");
+        $finish;
     end
-
 endmodule

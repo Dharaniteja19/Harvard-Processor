@@ -1,52 +1,38 @@
 `timescale 1ns/1ps
-`include "sub_cla.v"
+`include "cla.v"
+
 module tb_eight_bit_cla;
+    reg [7:0] a, b;
+    wire [9:0] actual;
+    integer i, errors;
 
-    reg  [7:0] A;
-    reg  [7:0] B;
-    wire [8:0] sum;
-    wire       carry_out;
+    eight_bit_cla dut (.A(a), .B(b), .sum(actual[8:0]), .carry_out(actual[9]));
 
-    reg  [8:0] expected;
+    function automatic [9:0] reference(input [7:0] x, y);
+        reg [8:0] sum;
+        begin
+            sum = x + y;
+            reference = {sum[8], sum};
+        end
+    endfunction
 
-    eight_bit_cla DUT (
-        .A(A),
-        .B(B),
-        .sum(sum),
-        .carry_out(carry_out)
-    );
-
-    // integer i;
+    initial #2000000 $fatal(1, "%m timeout");
 
     initial begin
-            // $dumpfile("cla.vcd");
-            // $dumpvars(0, tb_eight_bit_cla);
-            // $display("Time   A       B       | SUM     COUT | EXPECTED");
-            // $display("--------------------------------------------------");
-
-            // for (i = 0; i <10; i = i + 1) begin
-            //     A = $random;
-            //     B = $random;
-            //     #1;
-
-            //     expected = A + B;
-
-            //     if ({sum} !== expected) begin
-            //         $display("FAIL   %d   %d   | %d   %d | %d|| %b",
-            //                  A, B, sum, carry_out, expected, expected[8]);
-            //     end
-            //     else begin
-            //         $display("PASS   %d   %d   | %d   %d | %d|| %b",
-            //                  A, B, sum, carry_out, expected, expected[8]);
-            //     end
-        //end
-
-        B = 8'd10; A = 8'd5; #10;
-        $display("A=%b, B=%b, SUM=%b, CARRY_OUT=%d", A, B, sum[7:0], carry_out);
-        if(sum[7] == 1'b1)begin
-            $display("sum=%d", ~sum[7:0] );
-
+        errors = 0;
+        for (i = 0; i < 65536; i = i + 1) begin : vectors
+            reg [7:0] x, y;
+            {a, b} = i;
+            #1;
+            {x, y} = i;
+            if (actual !== reference(x, y)) begin
+                if (errors < 4)
+                    $display("%m a=%0d b=%0d got=%h expected=%h", x, y, actual, reference(x, y));
+                errors = errors + 1;
+            end
         end
+        if (errors) $fatal(1, "%m %0d mismatches", errors);
+        $display("PASS: tb_eight_bit_cla (65536 vectors)");
+        $finish;
     end
-
 endmodule
